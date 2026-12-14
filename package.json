@@ -59,7 +59,7 @@
     "lint:demo": "eslint ./demo",
     "test": "playwright test",
     "test:typecheck": "tsc --project tsconfig.test.json",
-    "lint:tests": "eslint playwright.config.ts tests webpack.test.config.mjs"
+    "lint:tests": "eslint playwright.config.ts test"
   },
   "peerDependencies": {
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",

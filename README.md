@@ -28,7 +28,7 @@ $ open http://localhost:3000
 
 ## Testing
 
-Browser tests use Playwright and start their own webpack fixture server:
+Browser tests use Playwright and run against the existing demo app in Chromium:
 
 ```bash
 pnpm install --frozen-lockfile

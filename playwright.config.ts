@@ -4,7 +4,7 @@ const port = Number(process.env.PLAYWRIGHT_TEST_PORT || 4173);
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
-  testDir: './tests',
+  testDir: './test',
   testMatch: '**/*.test.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
@@ -21,7 +21,7 @@ export default defineConfig({
     use: { ...devices['Desktop Chrome'] },
   }],
   webServer: {
-    command: `pnpm exec webpack serve --config webpack.test.config.mjs --host 127.0.0.1 --port ${port}`,
+    command: `pnpm exec webpack serve --config webpack.build-demo.config.js --host 127.0.0.1 --port ${port} --no-hot --no-live-reload --no-client`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120000,

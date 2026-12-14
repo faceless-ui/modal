@@ -11,7 +11,7 @@
   },
   "include": [
     "playwright.config.ts",
-    "tests/**/*"
+    "test/**/*"
   ],
   "exclude": [
     "node_modules",
