@@ -141,3 +141,30 @@ test('locks body scrolling while open and restores it on closing', async ({ page
   await dialog.getByRole('button', { name: 'closeAll()' }).click();
   await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 });
+
+test('can disable and re-enable scroll locking while open', async ({ page }) => {
+  const { dialog } = await openModal({ page });
+  const control = dialog.getByRole('checkbox', { name: 'lockBodyScroll:' });
+
+  await expect(control).toHaveAccessibleName('lockBodyScroll:');
+  await expect(control).toBeChecked();
+  await control.uncheck();
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+  await control.check();
+  await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+});
+
+test('keeps scrolling unlocked when reopening with lockBodyScroll disabled', async ({ page }) => {
+  const { dialog, opener } = await openModal({ page });
+  const control = dialog.getByRole('checkbox', { name: 'lockBodyScroll:' });
+
+  await expect(control).toBeChecked();
+  await control.uncheck();
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+  await dialog.getByRole('button', { name: 'closeAll()' }).click();
+  await expect(dialog).toBeHidden();
+  await opener.click();
+  await expect(dialog).toBeVisible();
+  await expect(control).not.toBeChecked();
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+});

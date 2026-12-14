@@ -8,7 +8,7 @@ const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
 
   const {
     slug,
-    lockBodyScroll,
+    lockBodyScroll = true,
   } = props;
 
   const {
@@ -47,11 +47,11 @@ const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
       </button>
       <br />
       <br />
-      <label htmlFor="closeOnBlur">
+      <label htmlFor={`${slug}-closeOnBlur`}>
         <code>closeOnBlur:&nbsp;</code>
         <input
           type="checkbox"
-          id="closeOnBlur"
+          id={`${slug}-closeOnBlur`}
           onChange={(e) => {
             dispatchSettings({
               payload: {
@@ -64,11 +64,11 @@ const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
         />
       </label>
       <br />
-      <label htmlFor="lockBodyScroll">
+      <label htmlFor={`${slug}-lockBodyScroll`}>
         <code>lockBodyScroll:&nbsp;</code>
         <input
           type="checkbox"
-          id="lockBodyScroll"
+          id={`${slug}-lockBodyScroll`}
           onChange={(e) => {
             dispatchSettings({
               payload: {
