@@ -8,3 +8,4 @@ dist-demo
 !/.idea/payload.iml
 playwright-report/
 test-results/
+.vitest/

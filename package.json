@@ -57,9 +57,11 @@
     "dev": "webpack serve --config webpack.dev.config.js",
     "lint:src": "eslint ./src",
     "lint:demo": "eslint ./demo",
-    "test": "playwright test",
+    "test": "pnpm test:components && pnpm test:e2e",
     "test:typecheck": "tsc --project tsconfig.test.json",
-    "lint:tests": "eslint playwright.config.ts test"
+    "lint:tests": "eslint playwright.config.ts vitest.config.ts test",
+    "test:components": "vitest run",
+    "test:e2e": "playwright test"
   },
   "peerDependencies": {
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
@@ -81,6 +83,7 @@
     "@types/webpack": "^5.28.5",
     "@typescript-eslint/eslint-plugin": "^7.3.1",
     "@typescript-eslint/parser": "^7.3.1",
+    "@vitest/browser-playwright": "5.0.1",
     "eslint": "^8.56.0",
     "eslint-plugin-import": "^2.26.0",
     "eslint-plugin-jsx-a11y": "^6.5.1",
@@ -95,6 +98,8 @@
     "react-refresh-typescript": "^2.0.4",
     "ts-loader": "^9.5.1",
     "typescript": "5.5.2",
+    "vitest": "5.0.1",
+    "vitest-browser-react": "2.3.0",
     "webpack": "^5.91.0",
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^5.0.4"

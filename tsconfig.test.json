@@ -11,6 +11,7 @@
   },
   "include": [
     "playwright.config.ts",
+    "vitest.config.ts",
     "test/**/*"
   ],
   "exclude": [
