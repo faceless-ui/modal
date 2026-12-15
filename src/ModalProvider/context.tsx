@@ -24,6 +24,7 @@ export interface IModalContext extends ModalProviderProps {
   classPrefix?: string
   closeAllModals: () => void
   setCloseOnBlur: (set: boolean) => void // eslint-disable-line no-unused-vars
+  setCloseOnEsc: (args: { slug: string; closeOnEsc: boolean }) => void // eslint-disable-line no-unused-vars
   openModal: (slug: string) => void // eslint-disable-line no-unused-vars
   closeModal: (slug: string) => void // eslint-disable-line no-unused-vars
   toggleModal: (slug: string) => void // eslint-disable-line no-unused-vars

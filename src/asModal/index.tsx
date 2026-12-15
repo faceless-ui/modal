@@ -31,6 +31,7 @@ export const asModal = <P extends ModalProps>(
       containerRef,
       transTime,
       setCloseOnBlur,
+      setCloseOnEsc,
       setBodyScrollLock,
       openModal
     } = modal;
@@ -40,6 +41,7 @@ export const asModal = <P extends ModalProps>(
       htmlElement: Tag = 'dialog',
       slug: slugFromProp = '',
       closeOnBlur = true,
+      closeOnEsc = true,
       lockBodyScroll = true,
       // autoFocus: true,
       // trapFocus: true,
@@ -62,6 +64,23 @@ export const asModal = <P extends ModalProps>(
 
     const isOpen = modalState[slug] && modalState[slug].isOpen;
 
+    const closeOnEscRef = useRef(closeOnEsc);
+    closeOnEscRef.current = closeOnEsc;
+
+    useEffect(() => {
+      if (!isOpen) return;
+
+      setCloseOnEsc({
+        slug,
+        closeOnEsc,
+      });
+
+      return () => setCloseOnEsc({
+        slug,
+        closeOnEsc: true,
+      });
+    }, [isOpen, slug, closeOnEsc, setCloseOnEsc]);
+
     useEffect(() => {
       if (trapFocus) {
         const currentModal = modalRef.current;
@@ -69,6 +88,15 @@ export const asModal = <P extends ModalProps>(
         if (trapHasBeenLayed.current === false && currentModal) {
           const newTrap = createFocusTrap(currentModal, {
             ...focusTrapOptions,
+            escapeDeactivates: (event) => {
+              if (!closeOnEscRef.current) return false;
+
+              const { escapeDeactivates = true } = focusTrapOptions;
+
+              return typeof escapeDeactivates === 'function'
+                ? escapeDeactivates(event)
+                : escapeDeactivates;
+            },
             fallbackFocus: focusTrapOptions?.fallbackFocus || currentModal,
             allowOutsideClick: typeof focusTrapOptions.allowOutsideClick !== 'undefined' ? focusTrapOptions.allowOutsideClick : true,
           });

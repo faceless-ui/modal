@@ -4,7 +4,7 @@ import type { ModalPropsWithContext } from '../../src/Modal/index.js';
 import { useSettings } from '../SettingsProvider/index.js';
 
 const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
-  const { dispatchSettings } = useSettings();
+  const { settings, dispatchSettings } = useSettings();
 
   const {
     slug,
@@ -61,6 +61,22 @@ const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
           }}
           value={Boolean(!closeOnBlur).toString() || ''}
           checked={closeOnBlur}
+        />
+      </label>
+      <br />
+      <label htmlFor={`${slug}-closeOnEsc`}>
+        <code>closeOnEsc:&nbsp;</code>
+        <input
+          type="checkbox"
+          id={`${slug}-closeOnEsc`}
+          onChange={(e) => {
+            dispatchSettings({
+              payload: {
+                closeOnEsc: e.target.checked,
+              },
+            });
+          }}
+          checked={settings.closeOnEsc !== false}
         />
       </label>
       <br />

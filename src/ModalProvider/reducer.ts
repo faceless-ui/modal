@@ -35,7 +35,9 @@ export type REMOVE_MODAL = {
 
 export type CLOSE_LATEST_MODAL = {
   type: 'CLOSE_LATEST_MODAL'
-  payload?: undefined
+  payload?: {
+    closeOnEscBySlug: Record<string, boolean>
+  }
 }
 
 export type CLOSE_ALL_MODALS = {
@@ -160,6 +162,8 @@ export const reducer = (
         }, undefined);
 
       if (latestModal) {
+        if (payload?.closeOnEscBySlug[latestModal.slug] === false) return state;
+
         newState[latestModal.slug] = {
           ...newState[latestModal.slug],
           isOpen: false,

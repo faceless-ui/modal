@@ -15,6 +15,20 @@ $ # or
 $ pnpm add @faceless-ui/modal
 ```
 
+## Escape dismissal
+
+Modals close on Escape by default. Set `closeOnEsc` to `false` to keep a modal open:
+
+```tsx
+<Modal slug="confirm-delete" closeOnEsc={false}>
+  {/* Modal content and an explicit close or cancel control. */}
+</Modal>
+```
+
+When the latest open modal has `closeOnEsc={false}`, Escape leaves the entire stack
+open and keeps its focus trap active. Other dismissal methods continue to work.
+The same option is available on components wrapped with `asModal`.
+
 ## Development
 
 To develop this module locally, spin up the [demo app](./demo/App.demo.js):

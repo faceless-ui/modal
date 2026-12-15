@@ -19,6 +19,8 @@ async function openModal({ page }: { page: Page }) {
     exact: true,
   }).first();
 
+  const historyLengthBeforeOpen = await page.evaluate(() => window.history.length);
+
   await opener.click();
 
   const dialog = page.getByRole('dialog', {
@@ -30,6 +32,7 @@ async function openModal({ page }: { page: Page }) {
 
   return {
     dialog,
+    historyLengthBeforeOpen,
     opener,
   };
 }
@@ -78,6 +81,80 @@ test('closes on Escape and allows reopening', async ({ page }) => {
   await expect(dialog.getByRole('button').first()).toBeFocused();
 });
 
+test('should disable and re-enable Escape dismissal while open', async ({ page }) => {
+  const { dialog } = await openModal({ page });
+  const control = dialog.getByRole('checkbox', { name: 'closeOnEsc:' });
+  const first = dialog.getByRole('button').first();
+  const last = dialog.getByRole('button', { name: 'Open modal asModal' });
+
+  await expect(control).toBeChecked();
+  await control.uncheck();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('checkbox', { name: 'closeOnBlur:' })).toBeFocused();
+  await expect(dialog).toBeVisible();
+
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+  await control.check();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('should leave the stack open when the latest modal disables Escape dismissal', async ({ page }) => {
+  const { dialog } = await openModal({ page });
+
+  await dialog.getByRole('button', { name: 'Open modal asModal' }).click();
+
+  const latest = page.getByRole('dialog', {
+    name: 'asModal',
+    exact: true,
+  });
+
+  const control = latest.getByRole('checkbox', { name: 'closeOnEsc:' });
+
+  await expect(latest).toBeVisible();
+  await control.press('Space');
+  await expect(control).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  await expect(latest.getByRole('checkbox', { name: 'closeOnBlur:' })).toBeFocused();
+  await expect(latest).toBeVisible();
+  await expect(dialog).toBeVisible();
+
+  await latest.getByRole('button', { name: 'Close modal asModal' }).press('Enter');
+  await expect(latest).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('should dismiss a newer modal when an earlier modal disables Escape dismissal', async ({ page }) => {
+  const { dialog } = await openModal({ page });
+
+  await dialog.getByRole('checkbox', { name: 'closeOnEsc:' }).uncheck();
+  await dialog.getByRole('button', { name: 'Open modal asModal' }).click();
+
+  const latest = page.getByRole('dialog', {
+    name: 'asModal',
+    exact: true,
+  });
+
+  await expect(latest).toBeVisible();
+  await expect(latest.getByRole('checkbox', { name: 'closeOnEsc:' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(latest).toBeHidden();
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button').first()).toBeFocused();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'closeAll()' }).press('Enter');
+  await expect(dialog).toBeHidden();
+});
+
 test('toggles the modal through useModal', async ({ page }) => {
   const { dialog } = await openModal({ page });
 
@@ -117,12 +194,24 @@ test('closes all open modals through the keyboard controls', async ({ page }) =>
   await expect(dialog).toBeHidden();
 });
 
-test('updates the URL when a modal opens and closes', async ({ page }) => {
-  const { dialog } = await openModal({ page });
+test('updates the URL only when open modals change', async ({ page }) => {
+  const { dialog, historyLengthBeforeOpen } = await openModal({ page });
+  const control = dialog.getByRole('checkbox', { name: 'closeOnEsc:' });
 
+  await expect(dialog.getByRole('button').first()).toBeFocused();
   await expect.poll(() => new URL(page.url()).searchParams.getAll('modal')).toEqual(['Modal']);
+  await expect.poll(() => page.evaluate(() => window.history.length)).toBe(historyLengthBeforeOpen + 1);
+
+  await control.uncheck();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('checkbox', { name: 'closeOnBlur:' })).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.history.length)).toBe(historyLengthBeforeOpen + 1);
+
   await dialog.getByRole('button', { name: 'closeAll()' }).click();
+  await expect(dialog).toBeHidden();
   await expect.poll(() => new URL(page.url()).searchParams.has('modal')).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.history.length)).toBe(historyLengthBeforeOpen + 2);
 });
 
 test('opens a modal requested in the URL', async ({ page }) => {

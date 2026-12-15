@@ -13,6 +13,11 @@ export type ChildFunction = (propsWithContext: ModalPropsWithContext) => React.R
 export interface ModalProps extends Omit<HTMLProps<HTMLElement>, 'children'> {
   slug: string
   closeOnBlur?: boolean
+  /**
+   * Whether Escape closes this modal. Defaults to true.
+   * When false, Escape also leaves modals beneath this modal open.
+   */
+  closeOnEsc?: boolean
   lockBodyScroll?: boolean
   htmlElement?: ElementType
   classPrefix?: string

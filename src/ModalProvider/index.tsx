@@ -58,6 +58,7 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
   } = props;
 
   const containerRef = useRef<HTMLElement | null>(null);
+  const closeOnEscBySlug = useRef<Record<string, boolean>>({});
   const [modalState, dispatchModalState] = useReducer(reducer, {}, () => {
     const initialParams = getModalParamArray();
     const initialState = initialParams.reduce((acc, param) => {
@@ -93,6 +94,9 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
     if (e.keyCode === 27) {
       dispatchModalState({
         type: 'CLOSE_LATEST_MODAL',
+        payload: {
+          closeOnEscBySlug: { ...closeOnEscBySlug.current },
+        },
       })
     }
   }, []);
@@ -138,6 +142,14 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
     const isOneOpen = Object.keys(modalState).some((key) => modalState[key].isOpen);
     setOneIsOpen(isOneOpen);
   }, [modalState])
+
+  const setCloseOnEsc = useCallback(({ slug, closeOnEsc }: { slug: string; closeOnEsc: boolean }) => {
+    if (closeOnEsc) {
+      delete closeOnEscBySlug.current[slug];
+    } else {
+      closeOnEscBySlug.current[slug] = false;
+    }
+  }, []);
 
   const setBodyScrollLock = useCallback((shouldLock: boolean, excludingRef: HTMLElement) => {
     if (excludingRef) {
@@ -214,6 +226,7 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
           // methods
           closeAllModals,
           setCloseOnBlur,
+          setCloseOnEsc,
           openModal,
           closeModal,
           toggleModal,
