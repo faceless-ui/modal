@@ -26,6 +26,19 @@ $ yarn dev
 $ open http://localhost:3000
 ```
 
+## Testing
+
+Browser tests use Playwright and run against the existing demo app in Chromium:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm test
+```
+
+Run `pnpm test:typecheck` and `pnpm lint:tests` to check the test code.
+To inspect a failure, run `pnpm exec playwright show-report`.
+
 ## License
 
 [MIT](https://github.com/faceless-ui/modal/blob/master/LICENSE) Copyright (c) Faceless UI

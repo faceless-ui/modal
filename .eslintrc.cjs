@@ -9,13 +9,10 @@ module.exports = {
   env: {
     node: true,
     browser: true,
-    jest: true,
   },
   plugins: [
     'react',
     "react-hooks",
-    'jest',
-    'jest-dom',
   ],
   rules: {
     'react/prop-types': 'off',

@@ -57,7 +57,9 @@
     "dev": "webpack serve --config webpack.dev.config.js",
     "lint:src": "eslint ./src",
     "lint:demo": "eslint ./demo",
-    "test": "jest"
+    "test": "playwright test",
+    "test:typecheck": "tsc --project tsconfig.test.json",
+    "lint:tests": "eslint playwright.config.ts test"
   },
   "peerDependencies": {
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
@@ -69,27 +71,24 @@
     "react-transition-group": "4.4.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.5.5",
     "@types/body-scroll-lock": "^3.1.0",
-    "@types/jest": "^26.0.20",
     "@types/node": "^14.14.22",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
     "@types/react-transition-group": "^4.4.4",
+    "@types/webpack": "^5.28.5",
     "@typescript-eslint/eslint-plugin": "^7.3.1",
     "@typescript-eslint/parser": "^7.3.1",
-    "@types/webpack": "^5.28.5",
     "eslint": "^8.56.0",
     "eslint-plugin-import": "^2.26.0",
-    "eslint-plugin-jest": "^26.1.5",
-    "eslint-plugin-jest-dom": "^4.0.1",
     "eslint-plugin-jsx-a11y": "^6.5.1",
     "eslint-plugin-node": "^11.1.0",
     "eslint-plugin-react": "^7.29.4",
     "eslint-plugin-react-hooks": "^4.5.0",
     "eslint-webpack-plugin": "^3.1.1",
     "html-webpack-plugin": "^5.5.0",
-    "jest": "^28.0.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-refresh": "^0.13.0",
@@ -102,5 +101,6 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "packageManager": "pnpm@10.24.0"
 }
