@@ -27,6 +27,15 @@ export interface ModalProps extends Omit<HTMLProps<HTMLElement>, 'children'> {
   openOnInit?: boolean
   children?: React.ReactNode | ChildFunction
   trapFocus?: boolean
+  /**
+   * Defaults to `true` when focus trapping and subtree isolation are both enabled.
+   */
+  'aria-modal'?: React.AriaAttributes['aria-modal']
+  /**
+   * Options passed to `focus-trap` when `trapFocus` is `true`.
+   * Set `isolateSubtrees` to `true` to make content outside the dialog inert.
+   * Options are captured when the trap is created.
+   */
   focusTrapOptions?: Options
 }
 

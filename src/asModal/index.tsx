@@ -163,9 +163,9 @@ export const asModal = <P extends ModalProps>(
       const mergedAttributes = {
         role: Tag !== 'dialog' ? 'dialog' : undefined,
         open: Tag === 'dialog' ? timedOpen || isOpen : undefined,
-        'aria-modal': true,
         'aria-label': !rest['aria-labelledby'] ? slug : undefined,
         ...rest,
+        'aria-modal': rest['aria-modal'] ?? (trapFocus && Boolean(focusTrapOptions.isolateSubtrees)),
       };
 
       return ReactDOM.createPortal(
