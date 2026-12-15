@@ -7,7 +7,7 @@ import { Modal, ModalToggler } from '../src/index.js';
 import type { ModalProviderProps } from '../src/ModalProvider/index.js';
 import { ModalTestProvider } from './__helpers/ModalTestProvider.js';
 
-test('opens on initialization when configured', async () => {
+test('opens when openOnInit is true', async () => {
   await render(
     <Modal
       slug="example"
@@ -42,7 +42,7 @@ test('opens and closes with ModalToggler and restores focus to the opener', asyn
   await expect.element(opener).toHaveFocus();
 });
 
-test('wraps keyboard focus in both directions', async () => {
+test('wraps Tab and Shift+Tab focus when trapFocus is true', async () => {
   await render(
     <Modal
       slug="example"
@@ -63,7 +63,7 @@ test('wraps keyboard focus in both directions', async () => {
   await expect.element(first).toHaveFocus();
 });
 
-test('closes on Escape and allows reopening', async () => {
+test('closes on Escape and reopens with ModalToggler', async () => {
   await render(
     <>
       <ModalToggler slug="example">Open editor</ModalToggler>
@@ -84,7 +84,7 @@ test('closes on Escape and allows reopening', async () => {
   await expect.element(page.getByRole('textbox')).toHaveFocus();
 });
 
-test('toggles the modal through useModal', async () => {
+test('toggles with useModal().toggleModal(slug)', async () => {
   await render(
     <Modal
       slug="example"
@@ -110,8 +110,8 @@ test('toggles the modal through useModal', async () => {
 for (const action of ['Escape', 'Close all']) {
   test(
     action === 'Escape'
-      ? 'closes the latest modal with Escape while keeping the earlier modal open'
-      : 'closes all open modals through useModal',
+      ? 'closes only the latest modal on Escape'
+      : 'closes all open modals with useModal().closeAllModals()',
     async () => {
       function Parent() {
         const [showChild, setShowChild] = useState(false);
@@ -172,7 +172,7 @@ for (const action of ['Escape', 'Close all']) {
   );
 }
 
-test('updates the URL when a modal opens and closes', async () => {
+test('updates the modal query parameter when handleParamChange is true', async () => {
   // The provider accepts a boolean at runtime but currently types only callbacks.
   const handleParamChange = true as unknown as ModalProviderProps['handleParamChange'];
 
@@ -193,7 +193,7 @@ test('updates the URL when a modal opens and closes', async () => {
   await expect.poll(() => new URL(window.location.href).searchParams.has('modal')).toBe(false);
 });
 
-test('opens a modal requested in the URL', async () => {
+test('opens the modal matching slug in the modal query parameter', async () => {
   window.history.replaceState({}, '', '?modal=example');
   await render(
     <Modal slug="example">
@@ -207,7 +207,7 @@ test('opens a modal requested in the URL', async () => {
 });
 
 for (const lockBodyScroll of [true, false]) {
-  test(`sets body scroll locking to ${lockBodyScroll} and restores it on close`, async () => {
+  test(`respects lockBodyScroll=${lockBodyScroll} when opening and closing`, async () => {
     await render(
       <Modal
         slug="example"
@@ -233,7 +233,7 @@ for (const lockBodyScroll of [true, false]) {
   });
 }
 
-test('updates scroll locking when its prop changes while open', async () => {
+test('updates scroll locking when lockBodyScroll changes while open', async () => {
   const screen = await render(
     <Modal
       slug="example"
@@ -269,7 +269,7 @@ test('updates scroll locking when its prop changes while open', async () => {
   await expect.element(document.body).toHaveStyle({ overflow: 'hidden' });
 });
 
-test('keeps scrolling unlocked when reopening with lockBodyScroll disabled', async () => {
+test('keeps scrolling unlocked when reopening with lockBodyScroll=false', async () => {
   await render(
     <>
       <ModalToggler slug="example">Open editor</ModalToggler>
