@@ -8,11 +8,11 @@ const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
 
   const {
     slug,
+    closeOnBlur = true,
     lockBodyScroll = true,
   } = props;
 
   const {
-    closeOnBlur,
     closeAllModals,
     toggleModal,
   } = useModal();
@@ -35,15 +35,6 @@ const ModalControls: React.FC<ModalPropsWithContext> = (props) => {
         type="button"
       >
         closeAll()
-      </button>
-      <br />
-      <button
-        onClick={() => {
-          document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 27 }));
-        }}
-        type="button"
-      >
-        esc key
       </button>
       <br />
       <br />

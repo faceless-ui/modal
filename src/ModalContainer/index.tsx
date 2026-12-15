@@ -1,5 +1,5 @@
 'use client'
-import React, { MouseEvent, ElementType, HTMLProps } from 'react';
+import React, { ElementType, HTMLProps } from 'react';
 import { CSSTransition } from 'react-transition-group';
 import { useModal } from '../useModal/index.js';
 import { generateTransitionClasses } from '../ModalProvider/generateTransitionClasses.js';
@@ -18,15 +18,12 @@ export const ModalContainer: React.FC<ModalContainerProps> = (props) => {
     transTime,
     setContainerRef,
     containerRef,
-    closeAllModals,
-    closeOnBlur,
   } = useModal();
 
   const {
     className,
     htmlElement: Tag = 'div',
     children,
-    onClick,
     ...rest
   } = props;
 
@@ -36,14 +33,6 @@ export const ModalContainer: React.FC<ModalContainerProps> = (props) => {
     baseClass,
     className,
   ].filter(Boolean).join(' ');
-
-  const mergedAttributes = {
-    ...rest,
-    onClick: (e: MouseEvent<HTMLElement>) => {
-      if (closeOnBlur) closeAllModals();
-      if (typeof onClick === 'function') onClick(e);
-    },
-  };
 
   return (
     <CSSTransition
@@ -57,7 +46,7 @@ export const ModalContainer: React.FC<ModalContainerProps> = (props) => {
         {...{
           className: mergedClasses,
           ref: setContainerRef,
-          ...mergedAttributes,
+          ...rest,
         }}
       >
         {children && children}

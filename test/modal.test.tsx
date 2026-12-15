@@ -42,7 +42,7 @@ test('opens and closes with ModalToggler and restores focus to the opener', asyn
   await expect.element(opener).toHaveFocus();
 });
 
-test('wraps Tab and Shift+Tab focus when trapFocus is true', async () => {
+test('keeps document Tab targets inside the native modal without strict cycling', async () => {
   await render(
     <Modal
       slug="example"
@@ -57,8 +57,10 @@ test('wraps Tab and Shift+Tab focus when trapFocus is true', async () => {
   const last = page.getByRole('button', { name: 'Last' });
 
   await expect.element(first).toHaveFocus();
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  await userEvent.keyboard('{Tab}');
   await expect.element(last).toHaveFocus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(document.body);
   await userEvent.keyboard('{Tab}');
   await expect.element(first).toHaveFocus();
 });

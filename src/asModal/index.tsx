@@ -1,50 +1,48 @@
 'use client'
-import React, {
-  useRef,
-  useEffect,
-  useState,
-} from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { CSSTransition } from 'react-transition-group';
 import { useModal } from '../useModal/index.js';
 import { generateTransitionClasses } from '../ModalProvider/generateTransitionClasses.js';
-import { ModalProps } from '../Modal/index.js';
-import { createFocusTrap, type FocusTrap }from 'focus-trap';
+import type { IModalContext } from '../ModalProvider/context.js';
+import type { ModalProps } from '../Modal/index.js';
 
 export const itemBaseClass = 'modal-item';
+const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export const asModal = <P extends ModalProps>(
-  ModalComponent: React.FC<P>,
+  ModalComponent: React.FC<Omit<P, 'modal'> & { modal?: IModalContext; isOpen?: boolean }>,
   slugFromArg?: string,
 ): React.FC<P> => {
   const ModalWrap: React.FC<P> = (props) => {
-    const modal = useModal();
-    const modalRef = useRef(null);
-    const [layTrap, setLayTrap] = useState(false);
-    const trapHasBeenLayed = useRef(false);
-    const [trap, setTrap] = useState<FocusTrap | null>(null);
+    const context = useModal();
+    const modalRef = useRef<HTMLDialogElement | null>(null);
+    const backdropPointerDown = useRef(false);
     const [hasMounted, setHasMounted] = useState(false);
+    const [isNativeOpen, setIsNativeOpen] = useState(false);
 
     const {
       modalState,
       classPrefix: classPrefixFromContext,
       containerRef,
       transTime,
-      setCloseOnBlur,
       setBodyScrollLock,
-      openModal
-    } = modal;
+      openModal,
+      closeModal,
+    } = context;
 
     const {
       className,
-      htmlElement: Tag = 'dialog',
       slug: slugFromProp = '',
+      modal = true,
       closeOnBlur = true,
       lockBodyScroll = true,
-      // autoFocus: true,
-      // trapFocus: true,
-      // returnFocus: true,
       classPrefix: classPrefixFromProps,
+      onOpen,
+      onClose,
+      onCancel,
+      onClick,
+      onPointerDown,
       onEnter,
       onEntering,
       onEntered,
@@ -52,158 +50,159 @@ export const asModal = <P extends ModalProps>(
       onExiting,
       onExited,
       openOnInit,
-      trapFocus = true,
-      focusTrapOptions = {},
       ...rest
     } = props;
 
     const classPrefixToUse = classPrefixFromProps || classPrefixFromContext;
     const slug = slugFromArg || slugFromProp;
-
-    const isOpen = modalState[slug] && modalState[slug].isOpen;
-
-    useEffect(() => {
-      if (trapFocus) {
-        const currentModal = modalRef.current;
-
-        if (trapHasBeenLayed.current === false && currentModal) {
-          const newTrap = createFocusTrap(currentModal, {
-            ...focusTrapOptions,
-            fallbackFocus: focusTrapOptions?.fallbackFocus || currentModal,
-            allowOutsideClick: typeof focusTrapOptions.allowOutsideClick !== 'undefined' ? focusTrapOptions.allowOutsideClick : true,
-          });
-          setTrap(newTrap);
-          trapHasBeenLayed.current = true;
-        }
-      }
-    }, [
-      trapFocus,
-      layTrap,
-      focusTrapOptions
-    ])
+    const isOpen = Boolean(modalState[slug]?.isOpen);
 
     useEffect(() => {
-      setLayTrap(true);
       setHasMounted(true);
-    }, [])
+    }, []);
 
-    useEffect(() => {
-      if (trap) {
-        if (isOpen) trap.activate();
-        else trap.deactivate();
-      }
-      return () => {
-        if (trap) trap.deactivate();
-      }
-    }, [
-      isOpen,
-      trap
-    ])
-
-    useEffect(() => {
-      if (isOpen) setCloseOnBlur(closeOnBlur);
-    }, [
-      isOpen,
-      closeOnBlur,
-      setCloseOnBlur,
-    ]);
-
-    useEffect(() => {
-      const currentModal = modalRef.current;
-
-      if (currentModal) {
-        if (isOpen && lockBodyScroll) {
-          setBodyScrollLock(true, currentModal);
-        } else {
-          setBodyScrollLock(false, currentModal);
-        }
-      }
+    useClientLayoutEffect(() => {
+      const dialog = modalRef.current;
 
       return () => {
-        if (currentModal) {
-          setBodyScrollLock(false, currentModal);
+        if (dialog?.open) {
+          // Close while connected so the browser can return focus before removal.
+          dialog.close();
+          closeModal(slug);
         }
-      }
-    }, [
-      isOpen,
-      lockBodyScroll,
-      setBodyScrollLock,
-      hasMounted,
-    ]);
-
-    const [timedOpen, setTimedOpen] = useState(isOpen);
+      };
+    }, [hasMounted, closeModal, slug]);
 
     useEffect(() => {
-      if (!isOpen) setTimeout(() => setTimedOpen(false), transTime);
-      else setTimedOpen(isOpen);
-    }, [
-      isOpen,
-      transTime,
-    ]);
+      const dialog = modalRef.current;
+
+      if (!dialog) {
+        return;
+      }
+
+      if (isOpen) {
+        if (dialog.open && dialog.matches(':modal') !== modal) {
+          dialog.close();
+        }
+
+        if (!dialog.open) {
+          if (modal) {
+            dialog.showModal();
+          } else {
+            dialog.show();
+          }
+
+          setIsNativeOpen(true);
+          onOpen?.(dialog);
+        }
+      } else if (dialog.open) {
+        // Keep native modality and scroll locks through the exit transition.
+        const timeout = setTimeout(() => {
+          dialog.close();
+        }, transTime);
+
+        return () => {
+          clearTimeout(timeout);
+        };
+      }
+    }, [hasMounted, isOpen, modal, onOpen, transTime]);
+
+    useEffect(() => {
+      const dialog = modalRef.current;
+
+      if (!dialog || !isNativeOpen || !lockBodyScroll) {
+        return;
+      }
+
+      setBodyScrollLock(true, dialog);
+      return () => {
+        setBodyScrollLock(false, dialog);
+      };
+    }, [isNativeOpen, lockBodyScroll, setBodyScrollLock]);
 
     useEffect(() => {
       if (openOnInit) {
         openModal(slug);
       }
-    }, [
-      slug,
-      openOnInit,
-      openModal
-    ]);
+    }, [slug, openOnInit, openModal]);
 
     if (hasMounted && containerRef.current) {
+      const componentProps: Omit<P, 'modal'> = props;
       const baseClass = classPrefixToUse ? `${classPrefixToUse}__${itemBaseClass}` : itemBaseClass;
-
       const mergedClasses = [
         baseClass,
         `${baseClass}--slug-${slug}`,
         className,
       ].filter(Boolean).join(' ');
 
-      const mergedAttributes = {
-        role: Tag !== 'dialog' ? 'dialog' : undefined,
-        open: Tag === 'dialog' ? timedOpen || isOpen : undefined,
-        'aria-modal': true,
-        'aria-label': !rest['aria-labelledby'] ? slug : undefined,
-        ...rest,
+      const isBackdrop = (event: React.MouseEvent<HTMLDialogElement>) => {
+        const dialog = event.currentTarget;
+        const bounds = dialog.getBoundingClientRect();
+
+        return event.target === dialog && (
+          event.clientX < bounds.left || event.clientX > bounds.right
+          || event.clientY < bounds.top || event.clientY > bounds.bottom
+        );
       };
 
       return ReactDOM.createPortal(
         <CSSTransition
-          {...{
-            nodeRef: modalRef,
-            timeout: transTime,
-            in: isOpen,
-            classNames: generateTransitionClasses(baseClass),
-            appear: true,
-            onEnter,
-            onEntering,
-            onEntered,
-            onExit,
-            onExiting,
-            onExited,
-          }}
+          nodeRef={modalRef}
+          timeout={transTime}
+          in={isOpen}
+          classNames={generateTransitionClasses(baseClass)}
+          appear
+          onEnter={onEnter}
+          onEntering={onEntering}
+          onEntered={onEntered}
+          onExit={onExit}
+          onExiting={onExiting}
+          onExited={onExited}
         >
-          <Tag
-            {...{
-              ref: modalRef,
-              id: rest?.id || slug,
-              className: mergedClasses,
-              ...mergedAttributes,
+          <dialog
+            {...rest}
+            ref={modalRef}
+            id={rest.id || slug}
+            className={mergedClasses}
+            aria-modal={modal || undefined}
+            aria-label={rest['aria-label'] || (!rest['aria-labelledby'] ? slug : undefined)}
+            onPointerDown={(event: React.PointerEvent<HTMLDialogElement>) => {
+              backdropPointerDown.current = isBackdrop(event);
+              onPointerDown?.(event);
+            }}
+            onClick={(event: React.MouseEvent<HTMLDialogElement>) => {
+              onClick?.(event);
+
+              if (!event.defaultPrevented && modal && closeOnBlur
+                && backdropPointerDown.current && isBackdrop(event)) {
+                closeModal(slug);
+              }
+
+              backdropPointerDown.current = false;
+            }}
+            onCancel={onCancel}
+            onClose={(event: React.SyntheticEvent<HTMLDialogElement>) => {
+              // A queued close event can arrive after a rapid reopen.
+              if (event.currentTarget.open) {
+                return;
+              }
+
+              setIsNativeOpen(false);
+              closeModal(slug);
+              onClose?.(event);
             }}
           >
             <ModalComponent
-              {...{
-                ...props,
-                isOpen,
-                modal,
-              }}
+              {...componentProps}
+              isOpen={isOpen}
+              modal={context}
             />
-          </Tag>
+          </dialog>
         </CSSTransition>,
         containerRef.current,
       );
     }
+
     return null;
   };
 
