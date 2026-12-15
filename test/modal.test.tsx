@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
@@ -6,6 +6,65 @@ import { page, userEvent } from 'vitest/browser';
 import { Modal, ModalToggler } from '../src/index.js';
 import type { ModalProviderProps } from '../src/ModalProvider/index.js';
 import { ModalTestProvider } from './__helpers/ModalTestProvider.js';
+
+for (const modal of [true, false]) {
+  test(`mounts modal=${modal} content only while open and remounts fresh after closing`, async () => {
+    const lifecycle: string[] = [];
+
+    function Editor() {
+      useEffect(() => {
+        lifecycle.push('mount');
+
+        return () => {
+          lifecycle.push('unmount');
+        };
+      }, []);
+
+      return (
+        <>
+          <input
+            aria-label="Title"
+            defaultValue="Untitled"
+          />
+          <ModalToggler slug="example">Close editor</ModalToggler>
+        </>
+      );
+    }
+
+    await render(
+      <>
+        <ModalToggler slug="example">Open editor</ModalToggler>
+        <Modal
+          slug="example"
+          modal={modal}
+        >
+          <Editor />
+        </Modal>
+      </>,
+      { wrapper: ModalTestProvider },
+    );
+
+    expect(document.getElementById('example')).toBeNull();
+    expect(lifecycle).toEqual([]);
+    const opener = page.getByRole('button', { name: 'Open modal example' });
+
+    await opener.click();
+    await expect.element(page.getByRole('textbox')).toHaveFocus();
+    const firstDialog = document.getElementById('example');
+    await page.getByRole('textbox').fill('Unsaved edit');
+    await page.getByRole('dialog').getByRole('button').click();
+    await expect.poll(() => document.getElementById('example')).toBeNull();
+    expect(lifecycle).toEqual(['mount', 'unmount']);
+    await expect.element(opener).toHaveFocus();
+    await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
+
+    await opener.click();
+    await expect.element(page.getByRole('textbox')).toHaveFocus();
+    await expect.element(page.getByRole('textbox')).toHaveValue('Untitled');
+    expect(document.getElementById('example')).not.toBe(firstDialog);
+    expect(lifecycle).toEqual(['mount', 'unmount', 'mount']);
+  });
+}
 
 test('opens when openOnInit is true', async () => {
   await render(
@@ -38,7 +97,7 @@ test('opens and closes with ModalToggler and restores focus to the opener', asyn
   await opener.click();
   await expect.element(page.getByRole('textbox')).toHaveFocus();
   await page.getByRole('dialog').getByRole('button').click();
-  await expect.element(document.getElementById('example')).not.toBeVisible();
+  await expect.poll(() => document.getElementById('example')).toBeNull();
   await expect.element(opener).toHaveFocus();
 });
 
@@ -80,7 +139,7 @@ test('closes on Escape and reopens with ModalToggler', async () => {
   await opener.click();
   await expect.element(page.getByRole('textbox')).toHaveFocus();
   await userEvent.keyboard('{Escape}');
-  await expect.element(document.getElementById('example')).not.toBeVisible();
+  await expect.poll(() => document.getElementById('example')).toBeNull();
   await expect.element(opener).toHaveFocus();
   await opener.click();
   await expect.element(page.getByRole('textbox')).toHaveFocus();
@@ -106,7 +165,7 @@ test('toggles the modal through useModal', async () => {
 
   await expect.element(page.getByRole('button', { name: 'Toggle' })).toHaveFocus();
   await page.getByRole('button', { name: 'Toggle' }).click();
-  await expect.element(document.getElementById('example')).not.toBeVisible();
+  await expect.poll(() => document.getElementById('example')).toBeNull();
 });
 
 for (const action of ['Escape', 'Close all']) {
@@ -163,12 +222,12 @@ for (const action of ['Escape', 'Close all']) {
         await page.getByRole('button', { name: 'Close all' }).click();
       }
 
-      await expect.element(document.getElementById('child')).not.toBeVisible();
+      await expect.poll(() => document.getElementById('child')).toBeNull();
 
       if (action === 'Escape') {
         await expect.element(page.getByRole('dialog', { name: 'parent' })).toBeVisible();
       } else {
-        await expect.element(document.getElementById('parent')).not.toBeVisible();
+        await expect.poll(() => document.getElementById('parent')).toBeNull();
       }
     },
   );
@@ -230,7 +289,7 @@ for (const lockBodyScroll of [true, false]) {
     }
 
     await page.getByRole('dialog').getByRole('button').click();
-    await expect.element(document.getElementById('example')).not.toBeVisible();
+    await expect.poll(() => document.getElementById('example')).toBeNull();
     await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
   });
 }
@@ -290,7 +349,7 @@ test('keeps scrolling unlocked when reopening with lockBodyScroll=false', async 
   await expect.element(page.getByRole('dialog')).toBeVisible();
   await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
   await page.getByRole('dialog').getByRole('button').click();
-  await expect.element(document.getElementById('example')).not.toBeVisible();
+  await expect.poll(() => document.getElementById('example')).toBeNull();
   await opener.click();
   await expect.element(page.getByRole('dialog')).toBeVisible();
   await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });

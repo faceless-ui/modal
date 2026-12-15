@@ -120,15 +120,24 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
   }, [modalState])
 
   const scrollLocks = useRef(new Set<HTMLElement>());
+  const registeredScrollLocks = useRef(new Set<HTMLElement>());
 
   const setBodyScrollLock = useCallback((shouldLock: boolean, excludingRef: HTMLElement) => {
     if (excludingRef) {
       if (shouldLock) {
         disableBodyScroll(excludingRef);
         scrollLocks.current.add(excludingRef);
+        registeredScrollLocks.current.add(excludingRef);
       } else {
-        enableBodyScroll(excludingRef);
         scrollLocks.current.delete(excludingRef);
+
+        // Releasing any target restores global styles, so retain registrations until the stack closes.
+        if (scrollLocks.current.size === 0) {
+          registeredScrollLocks.current.forEach((target) => {
+            enableBodyScroll(target);
+          });
+          registeredScrollLocks.current.clear();
+        }
       }
 
       setBodyScrollIsLocked(scrollLocks.current.size > 0);

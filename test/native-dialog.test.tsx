@@ -66,12 +66,12 @@ test('synchronizes form method=dialog closing with React state and reopens', asy
   );
 
   const opener = page.getByRole('button', { name: /modal native/ });
+  await opener.click();
   const dialog = document.getElementById('native') as HTMLDialogElement;
 
-  await opener.click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => dialog.open).toBe(false);
-  await expect.element(page.getByTestId('state')).toHaveTextContent('false');
+  await expect.element(opener).toHaveAttribute('aria-expanded', 'false');
   expect(dialog.returnValue).toBe('save');
   await expect.element(opener).toHaveFocus();
   await opener.click();
@@ -167,21 +167,23 @@ test('honors a native autofocus target and focuses an empty dialog without tabin
   expect(page.getByRole('dialog').element().hasAttribute('tabindex')).toBe(false);
 });
 
-test('characterizes React autoFocus mounting before native opening', async () => {
+test('characterizes React autoFocus mounting before native opening even when mounted on open', async () => {
   await render(
-    <Modal
-      slug="native"
-      openOnInit
-    >
-      <input aria-label="First" />
-      <input
-        aria-label="React autofocus"
-        autoFocus
-      />
-    </Modal>,
+    <>
+      <ModalToggler slug="native">Open</ModalToggler>
+      <Modal slug="native">
+        <input aria-label="First" />
+        <input
+          aria-label="React autofocus"
+          autoFocus
+        />
+      </Modal>
+    </>,
     { wrapper: ModalTestProvider },
   );
 
+  expect(document.getElementById('native')).toBeNull();
+  await page.getByRole('button', { name: 'Open modal native' }).click();
   await expect.element(page.getByRole('textbox', { name: 'First' })).toHaveFocus();
   expect((page.getByRole('textbox', { name: 'React autofocus' }).element() as HTMLInputElement).autofocus).toBe(false);
 });
@@ -293,6 +295,7 @@ test('dismisses only the top dialog on a backdrop click and restores its parent'
         openOnInit
       >
         <ModalToggler slug="child">Open child</ModalToggler>
+        <ModalToggler slug="parent">Close parent</ModalToggler>
       </Modal>
       <Modal slug="child">
         <input aria-label="Child" />
@@ -307,10 +310,13 @@ test('dismisses only the top dialog on a backdrop click and restores its parent'
   parentButton.element().focus();
   await expect.element(page.getByRole('textbox')).toHaveFocus();
   await page.getByTestId('backdrop-point').click({ force: true });
-  await expect.poll(() => (document.getElementById('child') as HTMLDialogElement).open).toBe(false);
+  await expect.poll(() => document.getElementById('child')).toBeNull();
   await expect.element(parentButton).toHaveFocus();
   expect((document.getElementById('parent') as HTMLDialogElement).matches(':modal')).toBe(true);
-  await expect.element(document.body).toHaveStyle({ overflow: 'hidden' });
+  await expect.poll(() => document.body.style.overflow).toBe('hidden');
+  await page.getByRole('button', { name: 'Close modal parent' }).click();
+  await expect.poll(() => document.getElementById('parent')).toBeNull();
+  await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
 });
 
 test('blocks a body portal but allows a popup portaled inside the dialog', async () => {
@@ -468,13 +474,53 @@ test('keeps native modality and scroll locking through exit and calls lifecycle 
   await page.getByRole('dialog').getByRole('button').click();
   expect(dialog.matches(':modal')).toBe(true);
   await expect.element(document.body).toHaveStyle({ overflow: 'hidden' });
-  await expect.poll(() => events.includes('exited') && events.includes('close')).toBe(true);
+  await expect.poll(() => events).toEqual(expect.arrayContaining(['exited', 'close']));
   expect(dialog.open).toBe(false);
+  expect(dialog.isConnected).toBe(false);
   await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
   expect(events.filter((event) => event === 'open')).toHaveLength(1);
   expect(events.filter((event) => event === 'close')).toHaveLength(1);
   expect(events.filter((event) => event === 'exit')).toHaveLength(1);
 });
+
+for (const action of ['Escape', 'form', 'close']) {
+  test(`finishes exit callbacks before unmounting after native ${action}`, async () => {
+    const events: string[] = [];
+
+    await render(
+      <ModalTestProvider transTime={100}>
+        <Modal
+          slug="native"
+          openOnInit
+          onEntered={() => events.push('entered')}
+          onExit={() => events.push('exit')}
+          onExiting={() => events.push('exiting')}
+          onExited={() => events.push('exited')}
+        >
+          <form method="dialog">
+            <button>Save</button>
+          </form>
+        </Modal>
+      </ModalTestProvider>,
+    );
+
+    await expect.poll(() => events).toContain('entered');
+    const dialog = document.getElementById('native') as HTMLDialogElement;
+
+    if (action === 'Escape') {
+      await userEvent.keyboard('{Escape}');
+    } else if (action === 'form') {
+      await page.getByRole('button', { name: 'Save' }).click();
+    } else {
+      dialog.close();
+    }
+
+    await expect.poll(() => events).toContain('exited');
+    expect(events).toEqual(['entered', 'exit', 'exiting', 'exited']);
+    await expect.poll(() => document.getElementById('native')).toBeNull();
+    await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
+  });
+}
 
 test('cancels a pending native close when React state reopens during exit', async () => {
   let controls: IModalContext;
@@ -592,7 +638,7 @@ test('lets a descendant native popover consume Escape before the dialog', async 
   expect(page.getByTestId('popover').element().matches(':popover-open')).toBe(false);
   expect((document.getElementById('native') as HTMLDialogElement).matches(':modal')).toBe(true);
   await userEvent.keyboard('{Escape}');
-  await expect.poll(() => (document.getElementById('native') as HTMLDialogElement).open).toBe(false);
+  await expect.poll(() => document.getElementById('native')).toBeNull();
 });
 
 test('returns focus to a surviving opener when the dialog unmounts', async () => {

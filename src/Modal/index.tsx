@@ -27,6 +27,7 @@ export interface ModalProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>
   onExiting?: () => void
   onExited?: () => void
   openOnInit?: boolean
+  /** Mounts on opening and unmounts after closing, resetting local component state. */
   children?: React.ReactNode | ChildFunction
 }
 

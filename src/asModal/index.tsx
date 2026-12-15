@@ -14,11 +14,14 @@ export const asModal = <P extends ModalProps>(
   ModalComponent: React.FC<Omit<P, 'modal'> & { modal?: IModalContext; isOpen?: boolean }>,
   slugFromArg?: string,
 ): React.FC<P> => {
-  const ModalWrap: React.FC<P> = (props) => {
+  const ModalContent: React.FC<{
+    modalProps: P
+    modalRef: React.RefObject<HTMLDialogElement>
+    setKeepMounted: React.Dispatch<boolean>
+  }> = ({ modalProps: props, modalRef, setKeepMounted }) => {
     const context = useModal();
-    const modalRef = useRef<HTMLDialogElement | null>(null);
     const backdropPointerDown = useRef(false);
-    const [hasMounted, setHasMounted] = useState(false);
+    const hasExited = useRef(false);
     const [isNativeOpen, setIsNativeOpen] = useState(false);
 
     const {
@@ -27,7 +30,6 @@ export const asModal = <P extends ModalProps>(
       containerRef,
       transTime,
       setBodyScrollLock,
-      openModal,
       closeModal,
     } = context;
 
@@ -58,22 +60,6 @@ export const asModal = <P extends ModalProps>(
     const isOpen = Boolean(modalState[slug]?.isOpen);
 
     useEffect(() => {
-      setHasMounted(true);
-    }, []);
-
-    useClientLayoutEffect(() => {
-      const dialog = modalRef.current;
-
-      return () => {
-        if (dialog?.open) {
-          // Close while connected so the browser can return focus before removal.
-          dialog.close();
-          closeModal(slug);
-        }
-      };
-    }, [hasMounted, closeModal, slug]);
-
-    useEffect(() => {
       const dialog = modalRef.current;
 
       if (!dialog) {
@@ -81,6 +67,8 @@ export const asModal = <P extends ModalProps>(
       }
 
       if (isOpen) {
+        hasExited.current = false;
+
         if (dialog.open && dialog.matches(':modal') !== modal) {
           dialog.close();
         }
@@ -93,19 +81,11 @@ export const asModal = <P extends ModalProps>(
           }
 
           setIsNativeOpen(true);
+          setKeepMounted(true);
           onOpen?.(dialog);
         }
-      } else if (dialog.open) {
-        // Keep native modality and scroll locks through the exit transition.
-        const timeout = setTimeout(() => {
-          dialog.close();
-        }, transTime);
-
-        return () => {
-          clearTimeout(timeout);
-        };
       }
-    }, [hasMounted, isOpen, modal, onOpen, transTime]);
+    }, [isOpen, modal, onOpen, modalRef, setKeepMounted]);
 
     useEffect(() => {
       const dialog = modalRef.current;
@@ -118,15 +98,9 @@ export const asModal = <P extends ModalProps>(
       return () => {
         setBodyScrollLock(false, dialog);
       };
-    }, [isNativeOpen, lockBodyScroll, setBodyScrollLock]);
+    }, [isNativeOpen, lockBodyScroll, setBodyScrollLock, modalRef]);
 
-    useEffect(() => {
-      if (openOnInit) {
-        openModal(slug);
-      }
-    }, [slug, openOnInit, openModal]);
-
-    if (hasMounted && containerRef.current) {
+    if (containerRef.current) {
       const componentProps: Omit<P, 'modal'> = props;
       const baseClass = classPrefixToUse ? `${classPrefixToUse}__${itemBaseClass}` : itemBaseClass;
       const mergedClasses = [
@@ -157,7 +131,18 @@ export const asModal = <P extends ModalProps>(
           onEntered={onEntered}
           onExit={onExit}
           onExiting={onExiting}
-          onExited={onExited}
+          onExited={() => {
+            hasExited.current = true;
+            const dialog = modalRef.current;
+
+            if (dialog?.open) {
+              dialog.close();
+            } else {
+              setKeepMounted(false);
+            }
+
+            onExited?.();
+          }}
         >
           <dialog
             {...rest}
@@ -188,6 +173,11 @@ export const asModal = <P extends ModalProps>(
               }
 
               setIsNativeOpen(false);
+
+              if (hasExited.current) {
+                setKeepMounted(false);
+              }
+
               closeModal(slug);
               onClose?.(event);
             }}
@@ -196,10 +186,56 @@ export const asModal = <P extends ModalProps>(
               {...componentProps}
               isOpen={isOpen}
               modal={context}
+              openOnInit={openOnInit}
             />
           </dialog>
         </CSSTransition>,
         containerRef.current,
+      );
+    }
+
+    return null;
+  };
+
+  const ModalWrap: React.FC<P> = (props) => {
+    const { modalState, openModal, closeModal } = useModal();
+    const modalRef = useRef<HTMLDialogElement | null>(null);
+    const [hasMounted, setHasMounted] = useState(false);
+    const [keepMounted, setKeepMounted] = useState(false);
+    const { openOnInit } = props;
+    const slug = slugFromArg || props.slug || '';
+    const isOpen = Boolean(modalState[slug]?.isOpen);
+    const isRendered = hasMounted && (isOpen || keepMounted);
+
+    useEffect(() => {
+      setHasMounted(true);
+    }, []);
+
+    useClientLayoutEffect(() => {
+      const dialog = modalRef.current;
+
+      return () => {
+        if (dialog?.open) {
+          // Close while connected so the browser can return focus before removal.
+          dialog.close();
+          closeModal(slug);
+        }
+      };
+    }, [isRendered, closeModal, slug]);
+
+    useEffect(() => {
+      if (openOnInit) {
+        openModal(slug);
+      }
+    }, [slug, openOnInit, openModal]);
+
+    if (isRendered) {
+      return (
+        <ModalContent
+          modalProps={props}
+          modalRef={modalRef}
+          setKeepMounted={setKeepMounted}
+        />
       );
     }
 
