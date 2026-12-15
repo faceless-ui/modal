@@ -84,7 +84,7 @@ test('closes on Escape and reopens with ModalToggler', async () => {
   await expect.element(page.getByRole('textbox')).toHaveFocus();
 });
 
-test('toggles with the toggleModal method', async () => {
+test('toggles the modal through useModal', async () => {
   await render(
     <Modal
       slug="example"
