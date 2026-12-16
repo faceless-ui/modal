@@ -497,6 +497,61 @@ test('returns focus to the opener when an open modal is removed', async () => {
   await expect.element(opener).toHaveFocus();
 });
 
+test('returns focus to the editor when nested dialogs are removed together', async () => {
+  function Drawer({ slug, children }: { slug: string; children: React.ReactNode }) {
+    const { isModalOpen } = useModal();
+
+    if (isModalOpen(slug)) {
+      return <Modal slug={slug}>{children}</Modal>;
+    }
+
+    return null;
+  }
+
+  function Fixture() {
+    const { openModal, closeModal } = useModal();
+
+    return (
+      <>
+        <div
+          contentEditable
+          aria-label="Editor"
+          role="textbox"
+          onKeyDown={(event) => {
+            if (event.key === '/') {
+              event.preventDefault();
+              openModal('list');
+            }
+          }}
+        />
+        <Drawer slug="list">
+          <ModalToggler slug="document">Create document</ModalToggler>
+          <Drawer slug="document">
+            <button
+              onClick={() => {
+                closeModal('document');
+                closeModal('list');
+              }}
+            >
+              Save document
+            </button>
+          </Drawer>
+        </Drawer>
+      </>
+    );
+  }
+
+  await render(<Fixture />, { wrapper: ModalTestProvider });
+  const editor = page.getByRole('textbox', { name: 'Editor' });
+
+  await editor.click();
+  await userEvent.keyboard('/');
+  await page.getByRole('button', { name: 'Open modal document' }).click();
+  await page.getByRole('button', { name: 'Save document' }).click();
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  await expect.element(editor).toHaveFocus();
+});
+
 test('prevents background scrolling only when lockBodyScroll is enabled', async () => {
   const originalMinHeight = document.body.style.minHeight;
   document.body.style.minHeight = '3000px';

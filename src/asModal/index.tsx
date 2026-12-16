@@ -61,51 +61,6 @@ export const asModal = <P extends ModalProps>(
       setHasMounted(true);
     }, []);
 
-    useClientLayoutEffect(() => {
-      const dialog = modalRef.current;
-
-      return () => {
-        if (dialog?.open) {
-          // Close while connected so the browser can return focus before removal.
-          dialog.close();
-        }
-      };
-    }, [hasMounted]);
-
-    useEffect(() => {
-      const dialog = modalRef.current;
-
-      if (!dialog) {
-        return;
-      }
-
-      if (isOpen) {
-        if (dialog.open && dialog.matches(':modal') !== modal) {
-          dialog.close();
-        }
-
-        if (!dialog.open) {
-          if (modal) {
-            dialog.showModal();
-          } else {
-            dialog.show();
-          }
-
-          setIsNativeOpen(true);
-          onOpen?.(dialog);
-        }
-      } else if (dialog.open) {
-        // Keep native modality and scroll locks through the exit transition.
-        const timeout = setTimeout(() => {
-          dialog.close();
-        }, transTime);
-
-        return () => {
-          clearTimeout(timeout);
-        };
-      }
-    }, [hasMounted, isOpen, modal, onOpen, transTime]);
-
     useEffect(() => {
       const dialog = modalRef.current;
 
@@ -196,6 +151,14 @@ export const asModal = <P extends ModalProps>(
               isOpen={isOpen}
               modal={context}
             />
+            <DialogLifecycle
+              dialogRef={modalRef}
+              isOpen={isOpen}
+              modal={modal}
+              onOpen={onOpen}
+              setIsNativeOpen={setIsNativeOpen}
+              transTime={transTime}
+            />
           </dialog>
         </CSSTransition>,
         containerRef.current,
@@ -207,3 +170,68 @@ export const asModal = <P extends ModalProps>(
 
   return ModalWrap;
 };
+
+// Render after the content so nested dialogs close before their parent is removed.
+function DialogLifecycle({
+  dialogRef,
+  isOpen,
+  modal,
+  onOpen,
+  setIsNativeOpen,
+  transTime,
+}: {
+  dialogRef: React.RefObject<HTMLDialogElement | null>
+  isOpen: boolean
+  modal: boolean
+  onOpen: ModalProps['onOpen']
+  setIsNativeOpen: React.Dispatch<React.SetStateAction<boolean>>
+  transTime: number
+}) {
+  const mountedDialog = useRef<HTMLDialogElement | null>(null);
+
+  useClientLayoutEffect(() => {
+    return () => {
+      if (mountedDialog.current?.open) {
+        mountedDialog.current.close();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+
+    mountedDialog.current = dialog;
+
+    if (!dialog) {
+      return;
+    }
+
+    if (isOpen) {
+      if (dialog.open && dialog.matches(':modal') !== modal) {
+        dialog.close();
+      }
+
+      if (!dialog.open) {
+        if (modal) {
+          dialog.showModal();
+        } else {
+          dialog.show();
+        }
+
+        setIsNativeOpen(true);
+        onOpen?.(dialog);
+      }
+    } else if (dialog.open) {
+      // Keep native modality and scroll locks through the exit transition.
+      const timeout = setTimeout(() => {
+        dialog.close();
+      }, transTime);
+
+      return () => {
+        clearTimeout(timeout);
+      };
+    }
+  }, [dialogRef, isOpen, modal, onOpen, setIsNativeOpen, transTime]);
+
+  return null;
+}
