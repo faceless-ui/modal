@@ -68,10 +68,9 @@ export const asModal = <P extends ModalProps>(
         if (dialog?.open) {
           // Close while connected so the browser can return focus before removal.
           dialog.close();
-          closeModal(slug);
         }
       };
-    }, [hasMounted, closeModal, slug]);
+    }, [hasMounted]);
 
     useEffect(() => {
       const dialog = modalRef.current;

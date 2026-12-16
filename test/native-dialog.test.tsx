@@ -78,6 +78,46 @@ test('updates modal state when a dialog form closes and allows reopening', async
   await expect.element(page.getByRole('button', { name: 'Save' })).toBeVisible();
 });
 
+test('keeps modal state open when a view replaces its dialog', async () => {
+  function FilePicker({ onSelect }: { onSelect: () => void }) {
+    return (
+      <Modal slug="upload">
+        <button onClick={onSelect}>Choose files</button>
+      </Modal>
+    );
+  }
+
+  function UploadQueue() {
+    return (
+      <Modal slug="upload">
+        <input
+          aria-label="Queued file"
+          defaultValue="example.png"
+        />
+      </Modal>
+    );
+  }
+
+  function UploadFlow() {
+    const [hasFiles, setHasFiles] = useState(false);
+    const { isModalOpen } = useModal();
+
+    return (
+      <>
+        <ModalToggler slug="upload">Open upload</ModalToggler>
+        <output data-testid="upload-open">{String(Boolean(isModalOpen('upload')))}</output>
+        {hasFiles ? <UploadQueue /> : <FilePicker onSelect={() => setHasFiles(true)} />}
+      </>
+    );
+  }
+
+  await render(<UploadFlow />, { wrapper: ModalTestProvider });
+  await page.getByRole('button', { name: 'Open modal upload' }).click();
+  await page.getByRole('button', { name: 'Choose files' }).click();
+  await expect.element(page.getByTestId('upload-open')).toHaveTextContent('true');
+  await expect.element(page.getByRole('textbox', { name: 'Queued file' })).toHaveFocus();
+});
+
 test('keeps the modal open when onCancel prevents Escape', async () => {
   await render(
     <Modal
