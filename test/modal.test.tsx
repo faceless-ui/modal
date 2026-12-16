@@ -7,22 +7,7 @@ import { Modal, ModalToggler } from '../src/index.js';
 import type { ModalProviderProps } from '../src/ModalProvider/index.js';
 import { ModalTestProvider } from './__helpers/ModalTestProvider.js';
 
-test('opens when openOnInit is true', async () => {
-  await render(
-    <Modal
-      slug="example"
-      openOnInit
-    >
-      <input aria-label="Title" />
-    </Modal>,
-    { wrapper: ModalTestProvider },
-  );
-
-  await expect.element(page.getByRole('dialog')).toBeVisible();
-  await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveFocus();
-});
-
-test('opens and closes with ModalToggler and restores focus to the opener', async () => {
+test('returns focus to the opener after closing with ModalToggler', async () => {
   await render(
     <>
       <ModalToggler slug="example">Open editor</ModalToggler>
@@ -42,15 +27,18 @@ test('opens and closes with ModalToggler and restores focus to the opener', asyn
   await expect.element(opener).toHaveFocus();
 });
 
-test('keeps document Tab targets inside the native modal without strict cycling', async () => {
+test('skips background controls when tabbing through a modal', async () => {
   await render(
-    <Modal
-      slug="example"
-      openOnInit
-    >
-      <input aria-label="First" />
-      <button type="button">Last</button>
-    </Modal>,
+    <>
+      <button>Background action</button>
+      <Modal
+        slug="example"
+        openOnInit
+      >
+        <input aria-label="First" />
+        <button type="button">Last</button>
+      </Modal>
+    </>,
     { wrapper: ModalTestProvider },
   );
   const first = page.getByRole('textbox');
@@ -60,6 +48,7 @@ test('keeps document Tab targets inside the native modal without strict cycling'
   await userEvent.keyboard('{Tab}');
   await expect.element(last).toHaveFocus();
   await userEvent.keyboard('{Tab}');
+  // Chromium reports document.body while focus is outside the page.
   expect(document.activeElement).toBe(document.body);
   await userEvent.keyboard('{Tab}');
   await expect.element(first).toHaveFocus();
@@ -86,7 +75,7 @@ test('closes on Escape and reopens with ModalToggler', async () => {
   await expect.element(page.getByRole('textbox')).toHaveFocus();
 });
 
-test('toggles the modal through useModal', async () => {
+test('closes the modal when its content calls toggleModal', async () => {
   await render(
     <Modal
       slug="example"
@@ -112,8 +101,8 @@ test('toggles the modal through useModal', async () => {
 for (const action of ['Escape', 'Close all']) {
   test(
     action === 'Escape'
-      ? 'closes only the latest modal on Escape'
-      : 'closes all open modals with useModal().closeAllModals()',
+      ? 'closes only the top modal on Escape'
+      : 'closes every open modal when closeAllModals is called',
     async () => {
       function Parent() {
         const [showChild, setShowChild] = useState(false);
@@ -174,7 +163,7 @@ for (const action of ['Escape', 'Close all']) {
   );
 }
 
-test('updates the modal query parameter when handleParamChange is true', async () => {
+test('adds and removes the modal URL parameter when handleParamChange is enabled', async () => {
   // The provider accepts a boolean at runtime but currently types only callbacks.
   const handleParamChange = true as unknown as ModalProviderProps['handleParamChange'];
 
@@ -195,7 +184,7 @@ test('updates the modal query parameter when handleParamChange is true', async (
   await expect.poll(() => new URL(window.location.href).searchParams.has('modal')).toBe(false);
 });
 
-test('opens the modal matching slug in the modal query parameter', async () => {
+test('opens the modal named in the URL parameter', async () => {
   window.history.replaceState({}, '', '?modal=example');
   await render(
     <Modal slug="example">
@@ -209,18 +198,21 @@ test('opens the modal matching slug in the modal query parameter', async () => {
 });
 
 for (const lockBodyScroll of [true, false]) {
-  test(`respects lockBodyScroll=${lockBodyScroll} when opening and closing`, async () => {
+  test(`${lockBodyScroll ? 'locks' : 'allows'} body scrolling on opening and reopening`, async () => {
     await render(
-      <Modal
-        slug="example"
-        openOnInit
-        lockBodyScroll={lockBodyScroll}
-      >
-        <ModalToggler slug="example">Close editor</ModalToggler>
-      </Modal>,
+      <>
+        <ModalToggler slug="example">Open editor</ModalToggler>
+        <Modal
+          slug="example"
+          lockBodyScroll={lockBodyScroll}
+        >
+          <ModalToggler slug="example">Close editor</ModalToggler>
+        </Modal>
+      </>,
       { wrapper: ModalTestProvider },
     );
 
+    await page.getByRole('button', { name: 'Open modal example' }).click();
     await expect.element(page.getByRole('dialog')).toBeVisible();
 
     if (lockBodyScroll) {
@@ -232,6 +224,14 @@ for (const lockBodyScroll of [true, false]) {
     await page.getByRole('dialog').getByRole('button').click();
     await expect.element(document.getElementById('example')).not.toBeVisible();
     await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
+    await page.getByRole('button', { name: 'Open modal example' }).click();
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+
+    if (lockBodyScroll) {
+      await expect.element(document.body).toHaveStyle({ overflow: 'hidden' });
+    } else {
+      await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
+    }
   });
 }
 
@@ -269,29 +269,4 @@ test('updates scroll locking when lockBodyScroll changes while open', async () =
     </Modal>,
   );
   await expect.element(document.body).toHaveStyle({ overflow: 'hidden' });
-});
-
-test('keeps scrolling unlocked when reopening with lockBodyScroll=false', async () => {
-  await render(
-    <>
-      <ModalToggler slug="example">Open editor</ModalToggler>
-      <Modal
-        slug="example"
-        lockBodyScroll={false}
-      >
-        <ModalToggler slug="example">Close editor</ModalToggler>
-      </Modal>
-    </>,
-    { wrapper: ModalTestProvider },
-  );
-  const opener = page.getByRole('button', { name: 'Open modal example' });
-
-  await opener.click();
-  await expect.element(page.getByRole('dialog')).toBeVisible();
-  await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
-  await page.getByRole('dialog').getByRole('button').click();
-  await expect.element(document.getElementById('example')).not.toBeVisible();
-  await opener.click();
-  await expect.element(page.getByRole('dialog')).toBeVisible();
-  await expect.element(document.body).not.toHaveStyle({ overflow: 'hidden' });
 });
