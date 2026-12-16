@@ -72,43 +72,23 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
   });
 
   const [oneIsOpen, setOneIsOpen] = useState(false);
-  const [closeOnBlur, setCloseOnBlur] = useState(false);
   const [bodyScrollIsLocked, setBodyScrollIsLocked] = useState(false);
-  const escIsBound = useRef(false);
 
   // Generate CSS synchronously during render so the <style> tag is present in
   // the server-rendered HTML and the first hydration frame. Computing it in an
   // effect (client-only) left closed modals unstyled until after hydration,
   // causing them to flash into view under SSR frameworks like TanStack Start.
   const cssString = useMemo(() => {
-    if (!shouldGenerateCSS) return '';
+    if (!shouldGenerateCSS) {
+      return '';
+    }
+
     const newString = generateCSS({
       classPrefix,
       zIndex,
     });
     return minifyCSS ? newString.replace(/\n/g, '').replace(/\s\s+/g, ' ') : newString;
   }, [shouldGenerateCSS, minifyCSS, zIndex, classPrefix]);
-
-  const bindEsc = useCallback((e: KeyboardEvent) => {
-    if (e.keyCode === 27) {
-      dispatchModalState({
-        type: 'CLOSE_LATEST_MODAL',
-      })
-    }
-  }, []);
-
-  // Bind esc key to close all modals
-  useEffect(() => {
-    if (!escIsBound.current) {
-      document.addEventListener('keydown', (e) => bindEsc(e), false);
-      escIsBound.current = true;
-    }
-    return () => {
-      if (escIsBound.current) {
-        document.removeEventListener('keydown', (e) => bindEsc(e), false);
-      }
-    }
-  }, [bindEsc]);
 
   // Handle param changes
   useEffect(() => {
@@ -139,15 +119,19 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
     setOneIsOpen(isOneOpen);
   }, [modalState])
 
+  const scrollLocks = useRef(new Set<HTMLElement>());
+
   const setBodyScrollLock = useCallback((shouldLock: boolean, excludingRef: HTMLElement) => {
     if (excludingRef) {
       if (shouldLock) {
         disableBodyScroll(excludingRef);
-        setBodyScrollIsLocked(true);
+        scrollLocks.current.add(excludingRef);
       } else {
         enableBodyScroll(excludingRef);
-        setBodyScrollIsLocked(false);
+        scrollLocks.current.delete(excludingRef);
       }
+
+      setBodyScrollIsLocked(scrollLocks.current.size > 0);
     }
   }, []);
 
@@ -208,12 +192,10 @@ export const ModalProvider: React.FC<ModalProviderProps> = (props) => {
           modalState,
           oneModalIsOpen: oneIsOpen,
           isModalOpen,
-          closeOnBlur,
           bodyScrollIsLocked,
           classPrefix,
           // methods
           closeAllModals,
-          setCloseOnBlur,
           openModal,
           closeModal,
           toggleModal,

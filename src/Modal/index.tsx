@@ -1,23 +1,25 @@
 'use client'
-import type { Options } from 'focus-trap';
-import React, { Fragment, ElementType, HTMLProps } from 'react';
+import React, { Fragment } from 'react';
+import type { DialogHTMLAttributes } from 'react';
 import { asModal } from '../asModal/index.js';
-import { IModalContext } from '../ModalProvider/context.js';
+import type { IModalContext } from '../ModalProvider/context.js';
 
-export type ModalPropsWithContext = ModalProps & {
+export type ModalPropsWithContext = Omit<ModalProps, 'modal'> & {
   modal?: IModalContext
+  isOpen?: boolean
 };
 
 export type ChildFunction = (propsWithContext: ModalPropsWithContext) => React.ReactNode; // eslint-disable-line no-unused-vars
 
-export interface ModalProps extends Omit<HTMLProps<HTMLElement>, 'children'> {
+export interface ModalProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>, 'children' | 'open'> {
   slug: string
   closeOnBlur?: boolean
   lockBodyScroll?: boolean
-  htmlElement?: ElementType
   classPrefix?: string
-  onOpen?: () => void
-  onClose?: () => void
+  /** True uses showModal(); false uses show(). Both run native focusing steps. Defaults to true. */
+  modal?: boolean
+  /** Runs after native opening and initial focus. */
+  onOpen?: (dialog: HTMLDialogElement) => void // eslint-disable-line no-unused-vars
   onEnter?: () => void
   onEntered?: () => void
   onEntering?: () => void
@@ -26,8 +28,6 @@ export interface ModalProps extends Omit<HTMLProps<HTMLElement>, 'children'> {
   onExited?: () => void
   openOnInit?: boolean
   children?: React.ReactNode | ChildFunction
-  trapFocus?: boolean
-  focusTrapOptions?: Options
 }
 
 const _Modal: React.FC<ModalPropsWithContext & {

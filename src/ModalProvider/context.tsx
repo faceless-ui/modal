@@ -19,11 +19,9 @@ export interface IModalContext extends ModalProviderProps {
   modalState: ModalState
   oneModalIsOpen: boolean
   isModalOpen: (slug: string) => boolean // eslint-disable-line no-unused-vars
-  closeOnBlur: boolean
   bodyScrollIsLocked: boolean
   classPrefix?: string
   closeAllModals: () => void
-  setCloseOnBlur: (set: boolean) => void // eslint-disable-line no-unused-vars
   openModal: (slug: string) => void // eslint-disable-line no-unused-vars
   closeModal: (slug: string) => void // eslint-disable-line no-unused-vars
   toggleModal: (slug: string) => void // eslint-disable-line no-unused-vars
