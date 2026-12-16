@@ -10,6 +10,15 @@ export type ModalPropsWithContext = ModalProps & {
 
 export type ChildFunction = (propsWithContext: ModalPropsWithContext) => React.ReactNode; // eslint-disable-line no-unused-vars
 
+export type InitialFocus = boolean | ((args: { // eslint-disable-line no-unused-vars
+  element: HTMLElement
+}) => HTMLElement | null | false);
+
+export type ReturnFocus = boolean | ((args: { // eslint-disable-line no-unused-vars
+  element: HTMLElement
+  previouslyFocusedElement: HTMLElement | null
+}) => HTMLElement | null | false);
+
 export interface ModalProps extends Omit<HTMLProps<HTMLElement>, 'children'> {
   slug: string
   closeOnBlur?: boolean
@@ -27,6 +36,20 @@ export interface ModalProps extends Omit<HTMLProps<HTMLElement>, 'children'> {
   openOnInit?: boolean
   children?: React.ReactNode | ChildFunction
   trapFocus?: boolean
+  /**
+   * True focuses the dialog on opening; false leaves focus unchanged.
+   * A resolver receives the dialog element and returns a target, null for the dialog, or false to skip focusing.
+   * When trapping, focusTrapOptions.initialFocus takes precedence. Omitted props preserve existing behavior.
+   */
+  initialFocus?: InitialFocus
+  /**
+   * True returns focus to the element focused before opening; false leaves focus unchanged.
+   * A resolver receives the dialog and previous element and returns a target, null for the previous element, or false to skip returning.
+   * Focus already moved outside is preserved, and disconnected targets are ignored.
+   * When trapping, focusTrapOptions.setReturnFocus and returnFocusOnDeactivate take precedence.
+   * Omitted props preserve existing behavior.
+   */
+  returnFocus?: ReturnFocus
   focusTrapOptions?: Options
 }
 
